@@ -56,6 +56,25 @@ let color = '#1a1a1a';
 let brushSize = 14;
 let paperType = 'paynesgrey'; // which of the 7 SURFACES is active -- see SURFACES below
 
+// The reference photo's own position/size on the canvas, on top of its
+// default centered cover-fit. 0/0/1 reproduces the old fixed, un-adjustable
+// behavior exactly -- an imported photo is never locked in place: it can be
+// dragged (refOffsetX/Y, in % of the canvas) and stretched/shrunk
+// (refScaleAdj, multiplies the cover-fit scale) like a layer in any other
+// image editor. #stage has overflow:hidden, so moving/scaling the photo
+// crops it to the canvas bounds for free -- no separate crop step needed.
+let refOffsetX = 0, refOffsetY = 0, refScaleAdj = 1;
+function applyRefTransform(){
+  refImg.style.transform = `translate(${refOffsetX}%, ${refOffsetY}%) scale(${refScaleAdj})`;
+}
+function resetRefTransform(){
+  refOffsetX = 0; refOffsetY = 0; refScaleAdj = 1;
+  applyRefTransform();
+  const sl = document.getElementById('refScaleSlider'), sv = document.getElementById('refScaleVal');
+  if (sl) sl.value = 100;
+  if (sv) sv.textContent = '100';
+}
+
 // Auto Paint's result is a separate, CSS-positioned <img> (#autoPaintOverlay),
 // layered between the reference photo and the live strokes -- NOT baked into
 // paperCv's own pixels. That's what makes the Opacity slider able to blend it
@@ -633,12 +652,18 @@ function drawReferenceImg(ctx){
   // this makes the plain-reference case match it instead of depending on a
   // checkbox someone could forget to tick.
   const iw = refImg.naturalWidth, ih = refImg.naturalHeight;
-  const scale = Math.max(baseW/iw, baseH/ih);
+  // Same cover-fit math as before, plus the artist's own move/scale
+  // adjustments (refOffsetX/Y, refScaleAdj -- see their declaration above)
+  // on top of it, so the export/trace bake matches what's on screen.
+  const scale = Math.max(baseW/iw, baseH/ih) * refScaleAdj;
   const dw = iw*scale, dh = ih*scale;
-  const dx = (baseW-dw)/2, dy = (baseH-dh)/2;
+  const dx = (baseW-dw)/2 + (refOffsetX/100)*baseW, dy = (baseH-dh)/2 + (refOffsetY/100)*baseH;
   const prevAlpha = ctx.globalAlpha;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0,0,baseW,baseH); ctx.clip(); // crops to the canvas bounds, matching #stage's overflow:hidden on screen
   ctx.globalAlpha = opacityOf(refImg);
   ctx.drawImage(refImg, dx, dy, dw, dh);
+  ctx.restore();
   ctx.globalAlpha = prevAlpha;
 }
 function redrawLiveStrokes(){
@@ -662,9 +687,10 @@ function pressureFor(e, speed){
   return Math.max(0.15, 1-norm);
 }
 // ---------- Move & Crop tools ----------
-let activeTool = 'draw'; // 'draw' | 'move' | 'crop' | 'bucket' | 'rectselect' | 'lasso'
+let activeTool = 'draw'; // 'draw' | 'move' | 'crop' | 'bucket' | 'rectselect' | 'lasso' | 'refmove'
 let panning = false, panStart = null, panScroll = null;
 let cropping = false, cropStartPt = null;
+let refDragging = false, refDragStart = null, refDragOrigOffset = null;
 const toolMove = document.getElementById('toolMove');
 const toolCrop = document.getElementById('toolCrop');
 const toolCropTile = document.getElementById('toolCropTile');
@@ -687,7 +713,12 @@ function setTool(t){
   if (rectSelectHint) rectSelectHint.style.display = (activeTool==='rectselect') ? 'block' : 'none';
   if (toolLassoTile) toolLassoTile.classList.toggle('active', activeTool==='lasso');
   if (lassoHint) lassoHint.style.display = (activeTool==='lasso') ? 'block' : 'none';
-  wrap.style.cursor = activeTool==='move' ? 'grab' : (activeTool==='crop' || activeTool==='bucket' ? 'crosshair' : (activeTool==='rectselect' || activeTool==='lasso' ? 'crosshair' : 'default'));
+  const refAdjustToggleEl = document.getElementById('refAdjustToggle');
+  if (refAdjustToggleEl) refAdjustToggleEl.classList.toggle('active', activeTool==='refmove');
+  wrap.style.cursor = activeTool==='move' ? 'grab'
+    : activeTool==='refmove' ? 'move'
+    : (activeTool==='crop' || activeTool==='bucket' || activeTool==='rectselect' || activeTool==='lasso') ? 'crosshair'
+    : 'default';
   cropBox.style.display = 'none';
   if (activeTool !== 'rectselect' && activeTool !== 'lasso') clearSelection();
   if (lassoOverlay){ lassoOverlay.style.display = 'none'; const lctx = lassoOverlay.getContext('2d'); if (lctx) lctx.clearRect(0,0,lassoOverlay.width,lassoOverlay.height); }
@@ -936,6 +967,13 @@ cv.addEventListener('pointerdown', e=>{
     wrap.style.cursor = 'grabbing';
     return;
   }
+  if(activeTool==='refmove'){
+    cv.setPointerCapture(e.pointerId);
+    refDragging = true;
+    refDragStart = {x:e.clientX, y:e.clientY};
+    refDragOrigOffset = {x:refOffsetX, y:refOffsetY};
+    return;
+  }
   if(activeTool==='crop'){
     cv.setPointerCapture(e.pointerId);
     cropping = true;
@@ -997,6 +1035,13 @@ cv.addEventListener('pointermove', e=>{
   if(panning){
     wrap.scrollLeft = panScroll.l - (e.clientX-panStart.x);
     wrap.scrollTop = panScroll.t - (e.clientY-panStart.y);
+    return;
+  }
+  if(refDragging){
+    const rect = stage.getBoundingClientRect();
+    refOffsetX = refDragOrigOffset.x + (e.clientX-refDragStart.x)/rect.width*100;
+    refOffsetY = refDragOrigOffset.y + (e.clientY-refDragStart.y)/rect.height*100;
+    applyRefTransform();
     return;
   }
   if(cropping){
@@ -1071,6 +1116,7 @@ function showCropExport(sx,sy,sw,sh){
 }
 function endStroke(){
   if(panning){ panning=false; wrap.style.cursor='grab'; return; }
+  if(refDragging){ refDragging=false; refDragStart=null; refDragOrigOffset=null; scheduleAutosave(); return; }
   if(cropping){
     cropping = false;
     const rect = stage.getBoundingClientRect();
@@ -1749,6 +1795,7 @@ document.getElementById('refFileInput').addEventListener('change', e=>{
   reader.onload = async ev=>{
     const resizedSrc = await resizeImageDataUrl(ev.target.result, 1600);
     refImg.src = resizedSrc; refImg.style.display='block';
+    resetRefTransform(); // a freshly-imported photo starts centered/fit, same as before -- the artist can move/scale it from here
     // A newly imported photo invalidates any previous Auto Paint result (it
     // was painted from a different photo) -- clear the overlay and give
     // Trace back to the artist for tracing the new photo by hand.
@@ -1762,6 +1809,8 @@ document.getElementById('refFileInput').addEventListener('change', e=>{
 });
 document.getElementById('clearRefBtn').addEventListener('click', ()=>{
   refImg.style.display='none'; refImg.src='';
+  resetRefTransform();
+  if (activeTool === 'refmove') setTool('refmove'); // toggle back off -- nothing left to move
   autoPaintOverlay.style.display='none'; autoPaintOverlay.src='';
   const traceChk0 = document.getElementById('traceChk');
   if (traceChk0) { traceChk0.checked=false; traceChk0.disabled=false; }
@@ -1885,6 +1934,19 @@ refOpacity.addEventListener('input', ()=>{
   scheduleAutosave();
 });
 document.getElementById('traceChk').addEventListener('change', e=>{ paperCv.style.opacity = e.target.checked ? 0.32 : 1; scheduleAutosave(); });
+
+const refAdjustToggle = document.getElementById('refAdjustToggle');
+const refScaleSlider = document.getElementById('refScaleSlider');
+const refScaleVal = document.getElementById('refScaleVal');
+if (refAdjustToggle) refAdjustToggle.addEventListener('click', ()=> setTool('refmove'));
+if (refScaleSlider) refScaleSlider.addEventListener('input', ()=>{
+  refScaleAdj = Number(refScaleSlider.value)/100;
+  refScaleVal.textContent = refScaleSlider.value;
+  applyRefTransform();
+  scheduleAutosave();
+});
+const refFitBtn = document.getElementById('refFitBtn');
+if (refFitBtn) refFitBtn.addEventListener('click', ()=>{ resetRefTransform(); scheduleAutosave(); });
 
 // ---------- Auto Paint ----------
 const STYLE_PROMPTS = {
@@ -2603,6 +2665,7 @@ function resetCanvasStateToBlank(){
   const adjResetBtn = document.getElementById('adjResetBtn');
   if (adjResetBtn) adjResetBtn.click();
   refImg.style.display = 'none'; refImg.src = '';
+  resetRefTransform();
   autoPaintOverlay.style.display = 'none'; autoPaintOverlay.src = '';
   const traceChk0 = document.getElementById('traceChk');
   if (traceChk0) { traceChk0.checked = false; traceChk0.disabled = false; }
@@ -2734,7 +2797,7 @@ async function saveProject(){
     paperType, medium, variant, color, brushSize,
     activePigmentName,
     canvasSize: canvasSizeSel ? canvasSizeSel.value : undefined,
-    ref: hasRef ? { src: refImg.src, opacity: opacityOf(refImg) } : null,
+    ref: hasRef ? { src: refImg.src, opacity: opacityOf(refImg), offsetX: refOffsetX, offsetY: refOffsetY, scaleAdj: refScaleAdj } : null,
     autoPaintResult: hasAutoPaint ? { src: autoPaintOverlay.src, opacity: opacityOf(autoPaintOverlay) } : null,
     traceChecked: (()=>{ const t = document.getElementById('traceChk'); return t ? !!t.checked : false; })(),
   };
@@ -2812,6 +2875,13 @@ async function restoreProject(){
     refImg.style.display = 'block';
     refImg.style.opacity = data.ref.opacity != null ? data.ref.opacity : 0.5;
     if (refOpacity) { refOpacity.value = Math.round((data.ref.opacity != null ? data.ref.opacity : 0.5) * 100); refOpVal.textContent = refOpacity.value; }
+    refOffsetX = data.ref.offsetX || 0;
+    refOffsetY = data.ref.offsetY || 0;
+    refScaleAdj = data.ref.scaleAdj || 1;
+    applyRefTransform();
+    const rsSlider = document.getElementById('refScaleSlider'), rsVal = document.getElementById('refScaleVal');
+    if (rsSlider) rsSlider.value = Math.round(refScaleAdj*100);
+    if (rsVal) rsVal.textContent = Math.round(refScaleAdj*100);
   }
   if (data.autoPaintResult && data.autoPaintResult.src){
     autoPaintOverlay.src = data.autoPaintResult.src;
@@ -2895,9 +2965,20 @@ window.addEventListener('load', bootPaint);
       const dw = pw*scale, dh = ph*scale, dx=(mon.width-dw)/2, dy=(mon.height-dh)/2;
       mctx.filter = (typeof adjustFilterString === 'function') ? adjustFilterString() : 'none';
       mctx.drawImage(paperCv, dx, dy, dw, dh);
-      if (refImg && refImg.style.display !== 'none' && refImg.src){
+      if (refImg && refImg.style.display !== 'none' && refImg.src && refImg.naturalWidth){
+        // Cover-fit against the logical canvas (pw x ph), same as the main
+        // export path, plus the artist's own move/scale adjustment -- then
+        // mapped into the monitor's own (dx,dy,dw,dh) box and clipped to it,
+        // matching #stage's overflow:hidden on screen.
+        const iw = refImg.naturalWidth, ih = refImg.naturalHeight;
+        const rScale = Math.max(pw/iw, ph/ih) * refScaleAdj;
+        const rw = iw*rScale, rh = ih*rScale;
+        const rx = (pw-rw)/2 + (refOffsetX/100)*pw, ry = (ph-rh)/2 + (refOffsetY/100)*ph;
+        mctx.save();
+        mctx.beginPath(); mctx.rect(dx, dy, dw, dh); mctx.clip();
         mctx.globalAlpha = opacityOf(refImg);
-        mctx.drawImage(refImg, dx, dy, dw, dh);
+        mctx.drawImage(refImg, dx + rx*scale, dy + ry*scale, rw*scale, rh*scale);
+        mctx.restore();
         mctx.globalAlpha = 1;
       }
       if (autoPaintOverlay && autoPaintOverlay.style.display !== 'none' && autoPaintOverlay.src && autoPaintOverlay.naturalWidth){

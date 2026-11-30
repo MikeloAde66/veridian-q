@@ -102,13 +102,14 @@ export default function DrawPage() {
     cursor:pointer;font-size:12px;letter-spacing:1px;text-transform:uppercase;width:100%;margin-top:6px;}
   .btn:hover{background:#271d10;}
   .btn.primary{background:var(--gold);color:#140f06;border-color:var(--gold);font-weight:600;}
+  .btn.active{border-color:var(--gold);color:var(--gold);background:#231c10;}
   .btn.primary:hover{filter:brightness(1.08);}
   .canvas-area{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;background:#060606;position:relative;}
   .canvas-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:20px;}
-  #stage{position:relative;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+  #stage{position:relative;box-shadow:0 10px 40px rgba(0,0,0,.5);overflow:hidden;}
   #stage canvas,#stage img{position:absolute;left:0;top:0;width:100%;height:100%;}
-  #refImg{object-fit:cover;pointer-events:none;display:none;background:#333;}
-  #autoPaintOverlay{object-fit:cover;pointer-events:none;display:none;}
+  #refImg{object-fit:cover;pointer-events:none;display:none;background:#333;transform-origin:center;}
+  #autoPaintOverlay{object-fit:cover;pointer-events:none;display:none;transform-origin:center;}
   #paperCv{touch-action:none;}
   #cv{touch-action:none;background:transparent;mix-blend-mode:multiply;image-rendering:pixelated;}
   .zoom-bar{display:flex;align-items:center;gap:12px;padding:10px 20px;border-top:1px solid var(--line);background:var(--panel);}
@@ -504,6 +505,10 @@ export default function DrawPage() {
           <button class="btn" id="clearCanvasBtn" style="width:auto;" title="Erases every stroke on every layer -- cannot be undone">Clear Canvas</button>
           <label class="small" style="margin:0;">Opacity — <span id="refOpVal">50</span>%</label>
           <input type="range" id="refOpacity" min="0" max="100" value="50" style="width:110px;">
+          <button class="btn tool-icon" id="refAdjustToggle" type="button" style="width:auto;" title="Drag the reference photo to move it. Click again when done.">✥ Move</button>
+          <label class="small" style="margin:0;">Scale — <span id="refScaleVal">100</span>%</label>
+          <input type="range" id="refScaleSlider" min="20" max="400" value="100" style="width:110px;" title="Stretch or shrink the reference photo">
+          <button class="btn" id="refFitBtn" type="button" style="width:auto;" title="Reset the reference photo back to centered, fit-to-canvas">Fit</button>
           <label class="small" style="display:flex;align-items:center;gap:4px;margin:0;">
             <input type="checkbox" id="traceChk" style="width:auto;"> Trace
           </label>
@@ -698,7 +703,7 @@ export default function DrawPage() {
   </div>
 </div>` }} />
       <Script src="/vendor/mixbox.js?v=1" strategy="beforeInteractive" />
-      <Script src="/draw-engine.js?v=39" strategy="afterInteractive" />
+      <Script src="/draw-engine.js?v=40" strategy="afterInteractive" />
     </>
   );
 }
