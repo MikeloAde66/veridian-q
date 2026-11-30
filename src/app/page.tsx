@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import SocialRow from '@/components/SocialRow';
+import LiveClock from '@/components/LiveClock';
 
 export default function LoginPage() {
   const [covers, setCovers] = useState<string[]>([]);
@@ -47,6 +49,17 @@ export default function LoginPage() {
           padding:13px 14px;border-radius:8px;font-size:14px;font-weight:600;letter-spacing:.5px;
           cursor:pointer;text-align:center;text-decoration:none;}
         @media(min-width:760px){ .gate .art{display:block;} }
+
+        .vq-footer{position:absolute;bottom:22px;left:0;right:0;display:flex;flex-direction:column;
+          align-items:center;gap:10px;}
+        .vq-social-row{display:flex;align-items:center;justify-content:center;gap:12px;}
+        .vq-social-icon{display:flex;height:34px;width:34px;align-items:center;justify-content:center;
+          border-radius:999px;border:1px solid var(--line);color:var(--text-dim);text-decoration:none;
+          transition:border-color .15s,color .15s;}
+        a.vq-social-icon:hover{border-color:var(--gold-dim);color:var(--gold);}
+        .vq-social-icon--muted{color:#4a443a;cursor:not-allowed;}
+        .vq-clock{margin:0;font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-size:12px;
+          letter-spacing:.5px;color:var(--text-dim);}
       `}</style>
       <div className="gate">
         <div className="art">
@@ -62,6 +75,10 @@ export default function LoginPage() {
             <button type="button" className="enter" onClick={() => { window.location.href = '/canvas'; }}>Enter</button>
           </div>
         </div>
+      </div>
+      <div className="vq-footer">
+        <SocialRow />
+        <LiveClock />
       </div>
     </>
   );
