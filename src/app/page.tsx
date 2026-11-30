@@ -50,9 +50,9 @@ export default function LoginPage() {
           cursor:pointer;text-align:center;text-decoration:none;}
         @media(min-width:760px){ .gate .art{display:block;} }
 
-        .vq-footer{position:absolute;bottom:22px;left:0;right:0;display:flex;flex-direction:column;
-          align-items:center;gap:10px;}
-        .vq-social-row{display:flex;align-items:center;justify-content:center;gap:12px;}
+        .vq-footer{position:absolute;bottom:22px;right:32px;display:flex;flex-direction:column;
+          align-items:flex-end;gap:10px;}
+        .vq-social-row{display:flex;align-items:center;justify-content:flex-end;gap:12px;}
         .vq-social-icon{display:flex;height:34px;width:34px;align-items:center;justify-content:center;
           border-radius:999px;border:1px solid var(--line);color:var(--text-dim);text-decoration:none;
           transition:border-color .15s,color .15s;}
