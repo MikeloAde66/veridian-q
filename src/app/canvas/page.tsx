@@ -106,10 +106,15 @@ export default function DrawPage() {
   .btn.primary:hover{filter:brightness(1.08);}
   .canvas-area{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;background:#060606;position:relative;}
   .canvas-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:20px;}
-  #stage{position:relative;box-shadow:0 10px 40px rgba(0,0,0,.5);overflow:hidden;}
+  #stage{position:relative;box-shadow:0 10px 40px rgba(0,0,0,.5);}
   #stage canvas,#stage img{position:absolute;left:0;top:0;width:100%;height:100%;}
-  #refImg{object-fit:cover;pointer-events:none;display:none;background:#333;transform-origin:center;}
-  #autoPaintOverlay{object-fit:cover;pointer-events:none;display:none;transform-origin:center;}
+  /* object-fit:fill -- an imported photo always conforms exactly to the
+     canvas's own dimensions (set in Canvas Setup), the same way it would
+     once you paste a file into a canvas of a given size in Painter or
+     Photoshop: it stretches to fit, it doesn't float above it at its own
+     size with its own crop/position controls. */
+  #refImg{object-fit:fill;pointer-events:none;display:none;background:#333;}
+  #autoPaintOverlay{object-fit:fill;pointer-events:none;display:none;}
   #paperCv{touch-action:none;}
   #cv{touch-action:none;background:transparent;mix-blend-mode:multiply;image-rendering:pixelated;}
   .zoom-bar{display:flex;align-items:center;gap:12px;padding:10px 20px;border-top:1px solid var(--line);background:var(--panel);}
@@ -319,6 +324,19 @@ export default function DrawPage() {
           </details>
           <button class="icon-btn" id="addProjectBtn" type="button" title="Add new project">+</button>
         </div>
+        <details class="menu-cat" id="canvasSetupDetails">
+          <summary>Canvas</summary>
+          <div class="hint" style="padding:2px 2px 8px;">This is the size of the page itself -- not a photo you're placing on top of it. Resizing adds or removes paper at the edges; it never stretches or crops what you've already painted.</div>
+          <div style="display:flex;align-items:center;gap:8px;padding:2px 2px 8px;flex-wrap:wrap;">
+            <label class="small" style="margin:0;">Width (in)</label>
+            <input type="number" id="canvasWIn" min="1" max="60" step="0.5" value="8"
+              style="width:64px;background:#1c1712;border:1px solid var(--gold-dim);color:var(--text);padding:6px;border-radius:3px;">
+            <label class="small" style="margin:0;">Height (in)</label>
+            <input type="number" id="canvasHIn" min="1" max="60" step="0.5" value="10"
+              style="width:64px;background:#1c1712;border:1px solid var(--gold-dim);color:var(--text);padding:6px;border-radius:3px;">
+          </div>
+          <button class="btn" id="resizeCanvasBtn" type="button">Resize Canvas</button>
+        </details>
         <details class="menu-cat">
           <summary>Brushes</summary>
           <details class="menu-sub" data-cat="drawing">
@@ -435,13 +453,6 @@ export default function DrawPage() {
               <option value="360">360°</option>
             </select>
           </div>
-          <div id="canvasSizeRow" style="display:none;align-items:center;gap:8px;padding:2px 2px 10px;">
-            <label class="small" style="margin:0;">Canvas Size</label>
-            <select id="canvasSizeSel" style="width:auto;flex:1;">
-              <option value="8x10" selected>8 × 10 in</option>
-              <option value="11x14">11 × 14 in (max)</option>
-            </select>
-          </div>
           <div id="gridUnitRow" style="display:none;align-items:center;gap:8px;padding:2px 2px 10px;">
             <label class="small" style="margin:0;">Unit</label>
             <select id="gridUnitSel" style="width:auto;flex:1;">
@@ -458,7 +469,7 @@ export default function DrawPage() {
               <option value="3">3-Point</option>
             </select>
           </div>
-          <div class="hint" style="padding:0 2px 8px;">Click a ruler again to turn it off. Grid 1/2 measure against the Canvas Size above, not the Export panel.</div>
+          <div class="hint" style="padding:0 2px 8px;">Click a ruler again to turn it off. Grid 1/2 measure against the canvas's actual size, set under Canvas above -- not the Export panel.</div>
         </details>
 
         <details class="menu-cat" id="adjustDetails">
@@ -505,10 +516,6 @@ export default function DrawPage() {
           <button class="btn" id="clearCanvasBtn" style="width:auto;" title="Erases every stroke on every layer -- cannot be undone">Clear Canvas</button>
           <label class="small" style="margin:0;">Opacity — <span id="refOpVal">50</span>%</label>
           <input type="range" id="refOpacity" min="0" max="100" value="50" style="width:110px;">
-          <button class="btn tool-icon" id="refAdjustToggle" type="button" style="width:auto;" title="Drag the reference photo to move it. Click again when done.">✥ Move</button>
-          <label class="small" style="margin:0;">Scale — <span id="refScaleVal">100</span>%</label>
-          <input type="range" id="refScaleSlider" min="20" max="400" value="100" style="width:110px;" title="Stretch or shrink the reference photo">
-          <button class="btn" id="refFitBtn" type="button" style="width:auto;" title="Reset the reference photo back to centered, fit-to-canvas">Fit</button>
           <label class="small" style="display:flex;align-items:center;gap:4px;margin:0;">
             <input type="checkbox" id="traceChk" style="width:auto;"> Trace
           </label>
@@ -526,10 +533,14 @@ export default function DrawPage() {
       </div>
       <div class="canvas-wrap" id="canvasWrap">
         <div id="stage">
-          <canvas id="paperCv" width="1000" height="1300"></canvas>
+          {/* 800x1000 = 8x10in at 100 PPI, the default canvas size -- see
+              CANVAS_PPI and baseW/baseH in draw-engine.js. These are just
+              the starting HTML attributes; draw-engine.js is the source of
+              truth and keeps them in sync via resizeCanvasTo(). */}
+          <canvas id="paperCv" width="800" height="1000"></canvas>
           <img id="refImg" alt="reference">
           <img id="autoPaintOverlay" alt="auto paint result" crossOrigin="anonymous">
-          <canvas id="cv" width="1000" height="1300"></canvas>
+          <canvas id="cv" width="800" height="1000"></canvas>
           <div id="rulerOverlay"></div>
           <div id="rulerReadout" style="display:none;"></div>
           <div id="cropBox"></div>
@@ -703,7 +714,7 @@ export default function DrawPage() {
   </div>
 </div>` }} />
       <Script src="/vendor/mixbox.js?v=1" strategy="beforeInteractive" />
-      <Script src="/draw-engine.js?v=40" strategy="afterInteractive" />
+      <Script src="/draw-engine.js?v=41" strategy="afterInteractive" />
     </>
   );
 }
