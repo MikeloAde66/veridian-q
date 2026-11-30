@@ -1516,20 +1516,17 @@ addLayerBtn.addEventListener('click', ()=>{
 });
 renderLayersPanel();
 
-// ---------- zoom: 100% == fit to screen, steps of 10% below that ----------
+// ---------- zoom: 100% == actual size, always. Below 100 zooms out, above
+// 100 zooms in past actual size -- the canvas-wrap has overflow:auto, so at
+// any zoom beyond what fits, the wrap just scrolls. ----------
 const zoomSlider = document.getElementById('zoomSlider');
 const zoomLabel = document.getElementById('zoomLabel');
-function fitScale(){
-  const pad=40;
-  const availW = Math.max(wrap.clientWidth-pad, 200), availH = Math.max(wrap.clientHeight-pad, 200);
-  return Math.min(availW/baseW, availH/baseH, 1);
-}
 function applyZoom(){
   const pct = Number(zoomSlider.value);
-  const scale = fitScale()*(pct/100);
+  const scale = pct/100;
   stage.style.width = (baseW*scale)+'px';
   stage.style.height = (baseH*scale)+'px';
-  zoomLabel.textContent = pct===100 ? 'Fit Screen · 100%' : pct+'% of Fit Screen';
+  zoomLabel.textContent = pct===100 ? 'Actual Size · 100%' : pct+'% of Actual Size';
 }
 zoomSlider.addEventListener('input', applyZoom);
 window.addEventListener('resize', applyZoom);
@@ -2494,6 +2491,22 @@ async function idbSet(id, value){
     }catch(e){ reject(e); }
   });
 }
+async function idbDelete(id){
+  const db = await openProjectsDB();
+  if (!db) return;
+  return new Promise((resolve)=>{
+    try{
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).delete(id);
+      tx.oncomplete = ()=> resolve();
+      // Best-effort: a project row that fails to delete from IndexedDB is
+      // orphaned storage, not data loss -- it's already gone from the
+      // projects list and can't be reached again either way.
+      tx.onerror = ()=> resolve();
+      tx.onabort = ()=> resolve();
+    }catch(e){ resolve(); }
+  });
+}
 
 // Autosave failures used to be entirely invisible -- the whole point of
 // this change is that they no longer are. Shown once per page load so a
@@ -2608,6 +2621,48 @@ async function switchToProject(id){
   renderLayersPanel();
   redrawLiveStrokes();
 }
+
+// Deletes a project permanently: its entry in the projects list, its saved
+// canvas data (IndexedDB, plus any legacy localStorage copy), and -- if it
+// was the active one -- switches to whatever project is left, or starts a
+// fresh blank one if this was the last project standing.
+async function deleteProject(id){
+  const p = projects.find(x=>x.id===id);
+  if (!p) return;
+  const ok = window.confirm(`Delete "${p.name}"? This removes all of its saved work and can't be undone.`);
+  if (!ok) return;
+
+  const wasActive = id === activeProjectId;
+  projects = projects.filter(x=>x.id!==id);
+  try{ localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects)); }catch(e){ warnSaveFailed(e); }
+  try{ localStorage.removeItem(projectDataKey(id)); }catch(e){ /* best-effort */ }
+  await idbDelete(id);
+
+  if (!wasActive){ renderProjectSwitcher(); return; }
+
+  if (projects.length){
+    activeProjectId = projects[0].id;
+    try{ localStorage.setItem(ACTIVE_PROJECT_KEY, activeProjectId); }catch(e){ /* best-effort */ }
+    resetCanvasStateToBlank();
+    await restoreProject();
+  } else {
+    const now = Date.now();
+    const newId = makeProjectId();
+    projects = [{ id: newId, name: 'Untitled Project', description: '', createdAt: now, updatedAt: now }];
+    activeProjectId = newId;
+    try{
+      localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+      localStorage.setItem(ACTIVE_PROJECT_KEY, activeProjectId);
+    }catch(e){ /* best-effort */ }
+    resetCanvasStateToBlank();
+  }
+  renderProjectSwitcher();
+  renderLayersPanel();
+  redrawLiveStrokes();
+}
+document.getElementById('deleteProjectBtn').addEventListener('click', ()=>{
+  deleteProject(activeProjectId).catch(e=>warnSaveFailed(e));
+});
 
 const projectModal = document.getElementById('projectModal');
 const newProjectName = document.getElementById('newProjectName');

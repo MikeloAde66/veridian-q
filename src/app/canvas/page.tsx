@@ -113,7 +113,7 @@ export default function DrawPage() {
   #cv{touch-action:none;background:transparent;mix-blend-mode:multiply;image-rendering:pixelated;}
   .zoom-bar{display:flex;align-items:center;gap:12px;padding:10px 20px;border-top:1px solid var(--line);background:var(--panel);}
   .zoom-bar input[type=range]{flex:1;}
-  .zoom-bar .zlabel{font-size:13px;color:var(--text-dim);min-width:120px;text-align:right;letter-spacing:.5px;}
+  .zoom-bar .zlabel{font-size:13px;color:var(--text-dim);min-width:150px;text-align:right;letter-spacing:.5px;}
   .hint{font-size:16px;color:var(--text-dim);line-height:1.5;margin-top:4px;}
   .live-preview-dock{position:fixed;top:112px;right:14px;z-index:40;}
   .mini-monitor{display:flex;flex-direction:column;align-items:center;margin-top:10px;}
@@ -157,7 +157,9 @@ export default function DrawPage() {
   .project-cat-row{display:flex;align-items:flex-start;gap:6px;}
   .project-cat-row details.menu-cat{flex:1;min-width:0;}
   .project-cat-row>.icon-btn{margin-top:4px;font-size:18px;line-height:1;}
-  .project-active-row{margin:6px 0 4px;}
+  .project-active-row{margin:6px 0 4px;display:flex;align-items:center;gap:6px;}
+  .project-active-row select{flex:1;min-width:0;}
+  .project-active-row .icon-btn{width:26px;height:26px;flex:0 0 26px;font-size:13px;}
   #projectSwitcher{margin:0;}
   #projectModal{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:60;padding:20px;}
   #projectModal.open{display:flex;}
@@ -284,7 +286,7 @@ export default function DrawPage() {
         <div class="swatches saved-colors-row" id="savedColorsRow"></div>
         <h3 class="sec">Brush Size</h3>
         <label class="small">Size — <span id="sizeVal">14</span>px</label>
-        <input type="range" id="sizeSlider" min="2" max="80" value="14">
+        <input type="range" id="sizeSlider" min="2" max="300" value="14">
         <div class="menu-sub" data-cat="paint" id="pigmentsPersistent">
           <h3 class="sec">Pigments</h3>
           <div class="hint" style="padding:0 2px 6px;">Analyze your palette to align with real paints.</div>
@@ -305,6 +307,7 @@ export default function DrawPage() {
             <summary>Project</summary>
             <div class="project-active-row">
               <select id="projectSwitcher" title="Switch to a different project"></select>
+              <button class="icon-btn" id="deleteProjectBtn" type="button" title="Delete this project">🗑</button>
             </div>
             <div class="hint" id="activeProjectDesc" style="padding:0 2px 6px;"></div>
             <div class="grid3" id="projectModeGrid">
@@ -532,8 +535,8 @@ export default function DrawPage() {
       </div>
       <div class="zoom-bar">
         <span style="font-size:13px;color:var(--text-dim);">ZOOM</span>
-        <input type="range" id="zoomSlider" min="10" max="100" step="10" value="100">
-        <span class="zlabel" id="zoomLabel">Fit Screen · 100%</span>
+        <input type="range" id="zoomSlider" min="10" max="400" step="10" value="100">
+        <span class="zlabel" id="zoomLabel">Actual Size · 100%</span>
       </div>
     </div>
 
@@ -695,7 +698,7 @@ export default function DrawPage() {
   </div>
 </div>` }} />
       <Script src="/vendor/mixbox.js?v=1" strategy="beforeInteractive" />
-      <Script src="/draw-engine.js?v=38" strategy="afterInteractive" />
+      <Script src="/draw-engine.js?v=39" strategy="afterInteractive" />
     </>
   );
 }
