@@ -106,25 +106,6 @@ export default function DrawPage() {
   .btn.primary:hover{filter:brightness(1.08);}
   .canvas-area{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;background:#060606;position:relative;}
   .canvas-wrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:20px;}
-  /* A fixed-position pan rail for scrolling up/down while zoomed in past
-     what fits the screen -- canvas-wrap already scrolls on its own (drag
-     with the Move tool, or a trackpad/scroll-wheel gesture), but this stays
-     on screen and usable no matter which brush/tool is currently active, so
-     reaching a detail near the top or bottom of an enlarged canvas doesn't
-     require switching tools first. Sits as a sibling of canvas-wrap (not
-     inside it), positioned against canvas-area, so it never scrolls away
-     with the content it's controlling. Given a visible track/border (not
-     just a bare native slider) so it reads as a control even when there's
-     nothing yet to scroll, rather than fading to near-invisible. */
-  #panRail{position:absolute;top:16px;bottom:56px;right:8px;width:28px;z-index:5;
-    display:flex;flex-direction:column;align-items:center;gap:6px;
-    background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:5px;
-    padding:8px 0;}
-  #panRail .plabel{font-size:10px;letter-spacing:1px;color:var(--text-dim);
-    writing-mode:vertical-rl;}
-  #vScrollSlider{flex:1;width:16px;writing-mode:vertical-lr;direction:rtl;
-    -webkit-appearance:slider-vertical;accent-color:var(--gold);background:transparent;}
-  #vScrollSlider:disabled{opacity:.4;}
   #stage{position:relative;box-shadow:0 10px 40px rgba(0,0,0,.5);}
   #stage canvas,#stage img{position:absolute;left:0;top:0;width:100%;height:100%;}
   /* object-fit:fill -- an imported photo always conforms exactly to the
@@ -568,10 +549,6 @@ export default function DrawPage() {
           <canvas id="lassoOverlay"></canvas>
         </div>
       </div>
-      <div id="panRail" title="Scroll the canvas up/down -- useful when zoomed in past what fits on screen">
-        <span class="plabel">PAN</span>
-        <input type="range" id="vScrollSlider" min="0" max="0" value="0" step="1">
-      </div>
       <div class="zoom-bar">
         <span style="font-size:13px;color:var(--text-dim);">ZOOM</span>
         <input type="range" id="zoomSlider" min="10" max="400" step="10" value="100">
@@ -703,8 +680,8 @@ export default function DrawPage() {
       </div>
     </aside>
     <div class="live-preview-dock">
-      <div class="mini-monitor" id="miniMonitor" title="Live preview">
-        <div class="mini-monitor-screen"><canvas id="miniMonitorCv" width="240" height="180"></canvas></div>
+      <div class="mini-monitor" id="miniMonitor" title="Live preview -- click or drag anywhere on it to jump the zoomed-in canvas to that spot">
+        <div class="mini-monitor-screen"><canvas id="miniMonitorCv" width="240" height="180" style="cursor:crosshair;"></canvas></div>
       </div>
     </div>
   </div>
@@ -737,7 +714,7 @@ export default function DrawPage() {
   </div>
 </div>` }} />
       <Script src="/vendor/mixbox.js?v=1" strategy="beforeInteractive" />
-      <Script src="/draw-engine.js?v=43" strategy="afterInteractive" />
+      <Script src="/draw-engine.js?v=44" strategy="afterInteractive" />
     </>
   );
 }

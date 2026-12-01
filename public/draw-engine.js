@@ -1565,35 +1565,9 @@ function applyZoom(){
   stage.style.width = (baseW*scale)+'px';
   stage.style.height = (baseH*scale)+'px';
   zoomLabel.textContent = pct===100 ? 'Actual Size · 100%' : pct+'% of Actual Size';
-  syncVScrollSlider();
 }
 zoomSlider.addEventListener('input', applyZoom);
 window.addEventListener('resize', applyZoom);
-
-// ---------- vertical pan slider ----------
-// canvas-wrap already scrolls on its own (drag with the Move tool, or a
-// trackpad/wheel gesture) once the zoomed stage is taller than the
-// viewport -- this is just an always-on-screen handle for that same scroll
-// position, so panning up/down to reach a detail near the top or bottom of
-// an enlarged canvas doesn't require switching away from the current brush.
-const vScrollSlider = document.getElementById('vScrollSlider');
-function vScrollMax(){ return Math.max(0, wrap.scrollHeight - wrap.clientHeight); }
-function syncVScrollSlider(){
-  if (!vScrollSlider) return;
-  const max = vScrollMax();
-  vScrollSlider.max = String(max);
-  vScrollSlider.disabled = max <= 0;
-  // Vertical sliders with writing-mode:vertical-lr run bottom-to-top in
-  // value, i.e. moving the thumb up increases .value -- but "up" on screen
-  // should scroll UP (decrease scrollTop), so the value is inverted here.
-  if (document.activeElement !== vScrollSlider) vScrollSlider.value = String(max - wrap.scrollTop);
-}
-if (vScrollSlider){
-  vScrollSlider.addEventListener('input', ()=>{
-    wrap.scrollTop = vScrollMax() - Number(vScrollSlider.value);
-  });
-  wrap.addEventListener('scroll', syncVScrollSlider);
-}
 const toolMagnify = document.getElementById('toolMagnify');
 if (toolMagnify){
   toolMagnify.addEventListener('click', ()=>{
@@ -2998,4 +2972,32 @@ window.addEventListener('load', bootPaint);
   }
   setInterval(renderMiniMonitor, 300);
   requestAnimationFrame(()=>requestAnimationFrame(renderMiniMonitor));
+
+  // ---------- click/drag the navigator to jump the zoomed-in view ----------
+  // This is the real fix for "zoomed in, can't reach the part I need to
+  // paint": click (or drag) anywhere on this small overview and the main
+  // canvas-wrap scrolls so that spot is centered -- same as the navigator
+  // panel in Photoshop/Painter. Works no matter which tool/brush is active,
+  // since it's a separate element entirely, not something layered onto the
+  // canvas itself.
+  function jumpToMonitorPoint(e){
+    const pw = paperCv.width, ph = paperCv.height;
+    if (!pw || !ph) return;
+    const scale = Math.min(mon.width/pw, mon.height/ph);
+    const dw = pw*scale, dh = ph*scale, dx=(mon.width-dw)/2, dy=(mon.height-dh)/2;
+    const rect = mon.getBoundingClientRect();
+    const mx = (e.clientX-rect.left) * (mon.width/rect.width);
+    const my = (e.clientY-rect.top) * (mon.height/rect.height);
+    // mx/my -> logical canvas coordinates (0..baseW, 0..baseH), clamped to
+    // the canvas itself in case the click landed on the thumbnail's margin.
+    const cx = Math.max(0, Math.min(baseW, (mx-dx)/scale));
+    const cy = Math.max(0, Math.min(baseH, (my-dy)/scale));
+    const zoomScale = Number(zoomSlider.value)/100;
+    wrap.scrollLeft = cx*zoomScale - wrap.clientWidth/2;
+    wrap.scrollTop = cy*zoomScale - wrap.clientHeight/2;
+  }
+  let monDragging = false;
+  mon.addEventListener('pointerdown', e=>{ monDragging = true; mon.setPointerCapture(e.pointerId); jumpToMonitorPoint(e); });
+  mon.addEventListener('pointermove', e=>{ if (monDragging) jumpToMonitorPoint(e); });
+  mon.addEventListener('pointerup', e=>{ monDragging = false; });
 })();
