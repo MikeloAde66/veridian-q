@@ -1565,9 +1565,35 @@ function applyZoom(){
   stage.style.width = (baseW*scale)+'px';
   stage.style.height = (baseH*scale)+'px';
   zoomLabel.textContent = pct===100 ? 'Actual Size · 100%' : pct+'% of Actual Size';
+  syncVScrollSlider();
 }
 zoomSlider.addEventListener('input', applyZoom);
 window.addEventListener('resize', applyZoom);
+
+// ---------- vertical pan slider ----------
+// canvas-wrap already scrolls on its own (drag with the Move tool, or a
+// trackpad/wheel gesture) once the zoomed stage is taller than the
+// viewport -- this is just an always-on-screen handle for that same scroll
+// position, so panning up/down to reach a detail near the top or bottom of
+// an enlarged canvas doesn't require switching away from the current brush.
+const vScrollSlider = document.getElementById('vScrollSlider');
+function vScrollMax(){ return Math.max(0, wrap.scrollHeight - wrap.clientHeight); }
+function syncVScrollSlider(){
+  if (!vScrollSlider) return;
+  const max = vScrollMax();
+  vScrollSlider.max = String(max);
+  vScrollSlider.disabled = max <= 0;
+  // Vertical sliders with writing-mode:vertical-lr run bottom-to-top in
+  // value, i.e. moving the thumb up increases .value -- but "up" on screen
+  // should scroll UP (decrease scrollTop), so the value is inverted here.
+  if (document.activeElement !== vScrollSlider) vScrollSlider.value = String(max - wrap.scrollTop);
+}
+if (vScrollSlider){
+  vScrollSlider.addEventListener('input', ()=>{
+    wrap.scrollTop = vScrollMax() - Number(vScrollSlider.value);
+  });
+  wrap.addEventListener('scroll', syncVScrollSlider);
+}
 const toolMagnify = document.getElementById('toolMagnify');
 if (toolMagnify){
   toolMagnify.addEventListener('click', ()=>{
